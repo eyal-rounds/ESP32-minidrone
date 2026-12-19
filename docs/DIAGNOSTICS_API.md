@@ -136,3 +136,7 @@ MAVLink LOG_REQUEST_DATA (119) returns all slots as LOG_DATA (120), regardless o
 ## Source locations
 
 All files below reside under `源代码/XW-Drone-main/XW-Drone/`: web_rc.ino (HTTP), web_rc_html.h (browser), cli.ino (console), mavlink.ino and wifi.ino (UDP), battery.ino (ADC), imu.ino (sensor/calibration), parameters.ino (NVS), motors.ino (outputs), log.ino (flight log), control.ino/safety.ino (mode and arming), board_config.h (pins). No new API is proposed here.
+
+## Automatic Wi-Fi serial diagnostics
+
+Connection events also appear automatically on Serial at 115200 baud as `[WIFI <uptime>ms] <event> reason=<code> heap=<bytes> min=<bytes>`. These records are not sent via MAVLink or the web console. See [Wi-Fi troubleshooting](WIFI_TROUBLESHOOTING.md) for event semantics and queue limitations.

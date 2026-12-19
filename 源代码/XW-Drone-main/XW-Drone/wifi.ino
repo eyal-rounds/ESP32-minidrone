@@ -8,6 +8,9 @@
 #include "Preferences.h"
 #include <atomic>
 #include <esp_system.h>
+#include <esp_timer.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/queue.h>
 
 extern Preferences storage; // 复用主存储
 
@@ -21,18 +24,90 @@ WiFiUDP udp;
 static std::atomic<unsigned> apJoins{0}, apLeaves{0}, staLeaves{0}, lastDisconnectReason{0};
 static bool wifiStarted = false;
 
-// Event callback runs on the network task. Only update atomic diagnostics here.
+// Bounded static queue: the network callback never prints, blocks, or allocates.
+struct WiFiLogEvent {
+	uint64_t uptimeMs;
+	arduino_event_id_t event;
+	unsigned reason;
+	unsigned heap;
+	unsigned minHeap;
+};
+static constexpr unsigned WIFI_LOG_DEPTH = 16;
+static StaticQueue_t wifiLogQueueStorage;
+alignas(WiFiLogEvent) static uint8_t wifiLogBytes[WIFI_LOG_DEPTH * sizeof(WiFiLogEvent)];
+static QueueHandle_t wifiLogQueue = nullptr;
+static std::atomic<unsigned> wifiLogDropped{0};
+
 void onDroneWiFiEvent(arduino_event_id_t event, arduino_event_info_t info) {
+	unsigned reason = 0;
 	switch (event) {
 	case ARDUINO_EVENT_WIFI_AP_STACONNECTED: ++apJoins; break;
-	case ARDUINO_EVENT_WIFI_AP_STADISCONNECTED: ++apLeaves; lastDisconnectReason = info.wifi_ap_stadisconnected.reason; break;
-	case ARDUINO_EVENT_WIFI_STA_DISCONNECTED: ++staLeaves; lastDisconnectReason = info.wifi_sta_disconnected.reason; break;
-	default: break;
+	case ARDUINO_EVENT_WIFI_AP_STADISCONNECTED:
+		++apLeaves; reason = info.wifi_ap_stadisconnected.reason; lastDisconnectReason = reason; break;
+	case ARDUINO_EVENT_WIFI_STA_DISCONNECTED:
+		++staLeaves; reason = info.wifi_sta_disconnected.reason; lastDisconnectReason = reason; break;
+	case ARDUINO_EVENT_WIFI_AP_START:
+	case ARDUINO_EVENT_WIFI_AP_STOP:
+	case ARDUINO_EVENT_WIFI_STA_START:
+	case ARDUINO_EVENT_WIFI_STA_STOP:
+	case ARDUINO_EVENT_WIFI_STA_CONNECTED:
+	case ARDUINO_EVENT_WIFI_STA_GOT_IP:
+	case ARDUINO_EVENT_WIFI_STA_LOST_IP:
+		break;
+	default: return;
+	}
+	WiFiLogEvent entry = {uint64_t(esp_timer_get_time()) / 1000, event, reason,
+		ESP.getFreeHeap(), ESP.getMinFreeHeap()};
+	if (!wifiLogQueue || xQueueSend(wifiLogQueue, &entry, 0) != pdTRUE) ++wifiLogDropped;
+}
+
+// Drain only one entry per invocation; serial output is best effort. Never wait
+// for the UART/USB TX buffer, and never send diagnostic lines over Wi-Fi.
+void processWiFiDiagnostics() {
+	if (!wifiLogQueue) return;
+	WiFiLogEvent entry;
+	if (xQueuePeek(wifiLogQueue, &entry, 0) == pdTRUE) {
+		const char *name = "UNKNOWN";
+		switch (entry.event) {
+		case ARDUINO_EVENT_WIFI_AP_START: name = "AP_START"; break;
+		case ARDUINO_EVENT_WIFI_AP_STOP: name = "AP_STOP"; break;
+		case ARDUINO_EVENT_WIFI_AP_STACONNECTED: name = "AP_CLIENT_JOIN"; break;
+		case ARDUINO_EVENT_WIFI_AP_STADISCONNECTED: name = "AP_CLIENT_LEAVE"; break;
+		case ARDUINO_EVENT_WIFI_STA_START: name = "STA_START"; break;
+		case ARDUINO_EVENT_WIFI_STA_STOP: name = "STA_STOP"; break;
+		case ARDUINO_EVENT_WIFI_STA_CONNECTED: name = "STA_CONNECTED"; break;
+		case ARDUINO_EVENT_WIFI_STA_DISCONNECTED: name = "STA_DISCONNECTED"; break;
+		case ARDUINO_EVENT_WIFI_STA_GOT_IP: name = "STA_GOT_IP"; break;
+		case ARDUINO_EVENT_WIFI_STA_LOST_IP: name = "STA_LOST_IP"; break;
+		default: break;
+		}
+		char line[128];
+		int n = snprintf(line, sizeof(line), "[WIFI %llums] %s reason=%u heap=%u min=%u\n",
+			(unsigned long long)entry.uptimeMs, name, entry.reason, entry.heap, entry.minHeap);
+		if (n > 0 && n < int(sizeof(line))) {
+			// Some UART drivers have only 127 bytes of TX space; this compact
+			// record fits without requiring a bigger transmit buffer.
+			if (Serial.availableForWrite() < n) return;
+			Serial.write((const uint8_t*)line, n);
+		}
+		xQueueReceive(wifiLogQueue, &entry, 0);
+		return;
+	}
+	unsigned dropped = wifiLogDropped.load();
+	static unsigned reported = 0;
+	if (dropped != reported) {
+		char line[64];
+		int n = snprintf(line, sizeof(line), "[WIFI] dropped event records=%u (total)\n", dropped);
+		if (n > 0 && n < int(sizeof(line)) && Serial.availableForWrite() >= n) {
+			Serial.write((const uint8_t*)line, n);
+			reported = dropped;
+		}
 	}
 }
 
 void setupWiFi() {
 	print("Setup Wi-Fi\n");
+	wifiLogQueue = xQueueCreateStatic(WIFI_LOG_DEPTH, sizeof(WiFiLogEvent), wifiLogBytes, &wifiLogQueueStorage);
 	WiFi.onEvent(onDroneWiFiEvent);
 	if (wifiMode == W_AP) {
 		WiFi.mode(WIFI_AP);
@@ -73,6 +148,7 @@ int receiveWiFi(uint8_t *buf, int len) {
 
 void printWiFiInfo() {
 	print("Wi-Fi events: AP joins=%u leaves=%u STA disconnects=%u last reason=%u\n", apJoins.load(), apLeaves.load(), staLeaves.load(), lastDisconnectReason.load());
+	print("Wi-Fi dropped serial event records=%u\n", wifiLogDropped.load());
 	print("Reset reason=%d free heap=%u minimum heap=%u\n", (int)esp_reset_reason(), ESP.getFreeHeap(), ESP.getMinFreeHeap());
 	if (WiFi.getMode() == WIFI_MODE_AP) {
 		print("Mode: Access Point (AP)\n");
