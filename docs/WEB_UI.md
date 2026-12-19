@@ -25,13 +25,23 @@ Left stick requests throttle (vertical) and yaw (horizontal); right stick reques
 
 | Button | Existing behavior |
 |---|---|
-| Arm | Requests arming; the safety branch checks valid recent input, low throttle, IMU, motor output initialization, attitude/rates and battery condition. Armed idle can energize motors. |
-| Disarm | Requests motor shutdown by clearing the armed flag. |
+| Arm | Unlocks the motors so the drone can respond to the sticks. The propellers may start spinning immediately, even with the throttle down. |
+| Disarm | Locks the motors and stops them. Use after landing or whenever you finish using the drone. |
 | E-stop | Requests disarm and zero thrust. Software command over Wi-Fi, not a physical emergency stop or guaranteed delivery. |
 | Mode | Cycles Stabilize to Acro; the next Alt Hold request is rejected and returns to Stabilize. Direct and Auto can be selected via console but are not normal web modes. |
 | Debug | Opens/closes the text console and enables/disables capture of firmware print output. |
 
 Stabilize requests attitude angles; Acro requests angular rates. Neither holds position or altitude. Direct bypasses the normal attitude/rate controller. Auto is also used internally for failsafe descent, which is open-loop, not altitude-controlled. Do not use unsupported modes as a substitute for a tested flight mode.
+
+## Arm and Disarm — what you need to know
+
+Think of **Arm** as unlocking the motors and **Disarm** as locking them again. Connecting to Wi-Fi does not unlock the motors.
+
+Before you use the drone, keep it disarmed until you are ready. Put it on a stable surface, keep people clear of the propellers, and make sure the left stick is all the way down. Press Arm only when ready for the motors to turn. Check that the display changes to Armed. If it stays Disarmed, do not repeatedly press Arm: check that the battery is charged, the connection is stable, and the drone is resting still. If it still refuses, switch it off and ask for assistance.
+
+After landing, lower the throttle and press Disarm. Check that the display says Disarmed and that the propellers actually stop. Keep it disarmed when carrying, adjusting or calibrating it. Disconnect the battery before touching the propellers. For bench checks remove the propellers entirely.
+
+E-stop is for an emergency. It requests an immediate motor stop; in the air this can cause the drone to fall. It is not a physical switch and cannot guarantee delivery if Wi-Fi has failed.
 
 ## Debug console
 

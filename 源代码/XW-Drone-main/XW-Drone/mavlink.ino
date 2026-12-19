@@ -75,7 +75,7 @@ void sendMessage(const void *msg) {
 void receiveMavlink() {
 	uint8_t buf[MAVLINK_MAX_PACKET_LEN];
 	int len = receiveWiFi(buf, MAVLINK_MAX_PACKET_LEN);
-	if (len) mavlinkConnected = true;
+	if (len > 0) mavlinkConnected = true;
 
 	// New packet, parse it
 	mavlink_message_t msg;
