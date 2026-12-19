@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := build
 IMAGE ?= xw-drone-builder:3.3.8
 TARGET ?= esp32
-SKETCH := 源代码/XW-Drone-main/XW-Drone
+SKETCH := source/XW-Drone-main/XW-Drone
 OUT := $(CURDIR)/dist/$(TARGET)
 ESP32_FQBN := esp32:esp32:esp32:CPUFreq=240,FlashFreq=80,FlashMode=qio,FlashSize=4M,PartitionScheme=default,DebugLevel=none,PSRAM=disabled,LoopCore=1,EventsCore=1
 FQBN ?= $(if $(filter esp32,$(TARGET)),$(ESP32_FQBN),esp32:esp32:$(TARGET))
