@@ -98,10 +98,10 @@ void interpretControls() {
 		if (batteryVoltage > VBAT_ABSENT_THRESHOLD && batteryVoltage < VBAT_WARN_THRESHOLD) {
 			// L1 及以下：禁止解锁，状态变化时提示
 			if (!armWarnNotified) {
-				print("电量低(%.2fV)，禁止解锁\n", batteryVoltage);
+				print("Low battery (%.2fV), arming blocked\n", batteryVoltage);
 #if WEB_RC_ENABLED
 				char warnBuf[64];
-				snprintf(warnBuf, sizeof(warnBuf), "电量低(%.2fV) 禁止解锁", batteryVoltage);
+				snprintf(warnBuf, sizeof(warnBuf), "Low battery (%.2fV): arming blocked", batteryVoltage);
 				setWebRCWarn(warnBuf);
 #endif
 				armWarnNotified = true;
@@ -221,7 +221,7 @@ void interpretWebRC() {
 	// 处理解锁/上锁状态变化日志
 	static bool lastArmedState = false;
 	if (armed != lastArmedState) {
-		print(armed ? "Web RC: 已解锁\n" : "Web RC: 已上锁\n");
+		print(armed ? "Web RC: Armed\n" : "Web RC: Disarmed\n");
 		lastArmedState = armed;
 	}
 
@@ -230,7 +230,7 @@ void interpretWebRC() {
 		if (controlThrottle < ARM_THROTTLE_LIMIT) {
 			armed = true;
 		} else {
-			setWebRCWarn("油门过高，无法解锁");
+			setWebRCWarn("Throttle too high to arm");
 		}
 	}
 
@@ -258,13 +258,13 @@ void interpretWebRC() {
 	// 按鈕。8：ALTHOLD定高模式（上升沿）- 暂未实现，跳过定高切到STAB，避免前端模式循环卡死
 	if (risingEdge & 0x0100) {
 		mode = STAB;
-		setWebRCWarn("定高模式暂不支持，已切换为自稳");
+		setWebRCWarn("Alt Hold unavailable; switched to Stabilize");
 	}
 
 	// 模式切换日志
 	static int lastMode = STAB;
 	if (mode != lastMode) {
-		print("Web RC: 模式切换到 %s\n", getModeName());
+		print("Web RC: Mode changed to %s\n", getModeName());
 		lastMode = mode;
 	}
 }

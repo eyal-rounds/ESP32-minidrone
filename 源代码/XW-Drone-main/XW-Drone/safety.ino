@@ -87,7 +87,7 @@ void webRCLossFailsafe() {
 
 	// 使用毫秒直接比较，避免整数除法引入的最大1秒误差
 	if (millis() - webRCLastUpdate > WEB_RC_LOSS_TIMEOUT_MS) {
-		print("Web RC连接丢失，启动下降\n");
+		print("Web RC connection lost; starting descent\n");
 		descend();
 		webRCEnabled = false;
 		useWebRC = false;
@@ -113,7 +113,7 @@ void invertedFailsafe() {
 			armed = false;
 			thrustTarget = 0.0f;
 			invertedStartTime = 0;
-			print("倒置保护：停机\n");
+			print("Inversion failsafe: motors stopped\n");
 		}
 	} else {
 		isInverted = false;
@@ -141,12 +141,12 @@ void batteryFailsafe() {
 	// L3 已触发后保持降落，直到上锁，避免阈值附近反复进出
 	if (l3Latched) {
 		if (t - l3LastNotify >= 2.0f) {
-			print("电池电量告急(%.2fV)，持续降落，推力%.0f%%\n",
+			print("Critical battery (%.2fV): descending, thrust %.0f%%\n",
 			      batteryVoltage, thrustTarget * 100.0f);
 #if WEB_RC_ENABLED
 			char warnBuf[64];
 			snprintf(warnBuf, sizeof(warnBuf),
-			         "电池电量告急(%.2fV) 持续降落 推力%.0f%%",
+			         "Critical battery (%.2fV): descending, thrust %.0f%%",
 			         batteryVoltage, thrustTarget * 100.0f);
 			setWebRCWarn(warnBuf);
 #endif
@@ -186,11 +186,11 @@ void batteryFailsafe() {
 	if (criticalAction) {
 		l3Latched = true;
 		l3LastNotify = 0.0f;
-		print("电池电量告急(%.2fV)，进入自动降落\n", batteryVoltage);
+		print("Critical battery (%.2fV): starting auto landing\n", batteryVoltage);
 #if WEB_RC_ENABLED
 		char warnBuf[64];
 		snprintf(warnBuf, sizeof(warnBuf),
-		         "电池电量告急(%.2fV) 进入自动降落",
+		         "Critical battery (%.2fV): starting auto landing",
 		         batteryVoltage);
 		setWebRCWarn(warnBuf);
 #endif
@@ -200,10 +200,10 @@ void batteryFailsafe() {
 
 	armed = false;
 	thrustTarget = 0.0f;
-	print("电量低(%.2fV)，自动上锁\n", batteryVoltage);
+	print("Low battery (%.2fV): auto disarmed\n", batteryVoltage);
 #if WEB_RC_ENABLED
 	char warnBuf[64];
-	snprintf(warnBuf, sizeof(warnBuf), "电量低(%.2fV) 已自动上锁", batteryVoltage);
+	snprintf(warnBuf, sizeof(warnBuf), "Low battery (%.2fV): auto disarmed", batteryVoltage);
 	setWebRCWarn(warnBuf);
 #endif
 }

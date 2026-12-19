@@ -78,7 +78,7 @@ void configWiFi(bool ap, const char *ssid, const char *password) {
 		storage.putString("WIFI_STA_SSID", ssid);
 		storage.putString("WIFI_STA_PASS", password);
 	}
-	print("✓ 重启后生效 Reboot to apply new settings\n");
+	print("✓ Reboot to apply new settings\n");
 }
 
 #endif

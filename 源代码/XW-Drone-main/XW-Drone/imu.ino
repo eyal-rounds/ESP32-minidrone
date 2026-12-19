@@ -57,40 +57,40 @@ void calibrateGyroOnce() {
 }
 
 void calibrateAccel() {
-	print("校准陀螺仪加速计 Calibrating accelerometer\n");
+	print("Calibrating gyro and accelerometer\n");
 	imu.setAccelRange(imu.ACCEL_RANGE_2G); // the most sensitive mode
 
-	print("1/6 水平放置：机头朝前（正常飞行方向），底部朝下水平放置在平坦表面，确保完全水平无倾斜。保持不动，8秒后开始校准；\n");
+	print("1/6 Place level: nose forward, bottom down on a flat surface. Ensure it is level. Hold still; calibration starts in 8 seconds.\n");
 	pause(8);
 	calibrateAccelOnce();
-	print("水平校准完成。请继续。\n");
+	print("Level calibration complete. Continue.\n");
 	pause(1);
-	print("2/6 机头朝上：保持机头朝前,将机头指向天空，尾部朝下并接触支撑面，与地面垂直。保持不动，8秒后开始校准；\n");
+	print("2/6 Nose up: point the nose upward, tail resting on the support, perpendicular to the ground. Hold still; calibration starts in 8 seconds.\n");
 	pause(8);
 	calibrateAccelOnce();
-	print("机头向上校准完成。请继续。\n");
+	print("Nose-up calibration complete. Continue.\n");
 	pause(1);
-	print("3/6 机头朝下：保持机头朝前,将机头指向地面并接触支撑面，尾部朝上，与地面垂直。保持不动，8秒后开始校准；\n");
+	print("3/6 Nose down: rest the nose on the support, tail upward, perpendicular to the ground. Hold still; calibration starts in 8 seconds.\n");
 	pause(8);
 	calibrateAccelOnce();
-	print("机头向下校准完成。请继续。\n");
+	print("Nose-down calibration complete. Continue.\n");
 	pause(1);
-	print("4/6 右侧朝下：保持机头朝前,将飞行器右侧朝下并接触支撑面，左侧机臂朝上，与地面垂直。保持不动，8秒后开始校准；\n");
+	print("4/6 Right side down: nose forward, right side resting on the support, left arm up, perpendicular to the ground. Hold still; calibration starts in 8 seconds.\n");
 	pause(8);
 	calibrateAccelOnce();
-	print("右侧向下校准完成。请继续。\n");
+	print("Right-side-down calibration complete. Continue.\n");
 	pause(1);
-	print("5/6 左侧朝下：保持机头朝前,将飞行器左侧朝下并接触支撑面，右侧机臂朝上，与地面垂直。保持不动，8秒后开始校准；\n");
+	print("5/6 Left side down: nose forward, left side resting on the support, right arm up, perpendicular to the ground. Hold still; calibration starts in 8 seconds.\n");
 	pause(8);
 	calibrateAccelOnce();
-	print("左侧向下校准完成。请继续。\n");
+	print("Left-side-down calibration complete. Continue.\n");
 	pause(1);
-	print("6/6 倒置放置：保持机头朝前,将飞行器完全翻转，顶部朝下、底部朝上，整体呈水平倒置状态。保持不动，8秒后开始校准；\n");
+	print("6/6 Invert: nose forward, top down, bottom up, completely level. Hold still; calibration starts in 8 seconds.\n");
 	pause(8);
 	calibrateAccelOnce();
 
 	printIMUCalibration();
-	print("✓全部校准完成！将机身放正，执行ps命令查看校准结果。\n");
+	print("✓Calibration complete! Place drone upright and run ps to check results.\n");
 	configureIMU();
 }
 

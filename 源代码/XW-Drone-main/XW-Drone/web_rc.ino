@@ -380,8 +380,8 @@ void setupWebRC() {
     });
 
     webRCServer.begin();
-    print("✓ Web RC 已启动: http://192.168.4.1:8080\n");
-    print("  死区 摇杆=%.0f%% 油门=%.0f%% | 缩放 摇杆=%.2f 偏航=%.2f\n",
+    print("✓ Web RC started: http://192.168.4.1:8080\n");
+    print("  Deadzone stick=%.0f%% throttle=%.0f%% | Scale stick=%.2f yaw=%.2f\n",
           stickDeadzone * 100.0f, throttleDeadzone * 100.0f,
           webRCStickScale, webRCYawScale);
 }
@@ -398,7 +398,7 @@ void readWebRC() {
 }
 
 #else
-void setupWebRC() { print("Web RC已禁用\n"); }
+void setupWebRC() { print("Web RC disabled\n"); }
 void readWebRC()  {}
 void processConsoleCommandQueue() {}
 #endif

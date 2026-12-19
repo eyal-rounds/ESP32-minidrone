@@ -22,7 +22,7 @@ bool landed; // are we landed and stationary
 
 void setup() {
 	Serial.begin(115200);
-	print("程序初始化！\n");
+	print("Initializing firmware!\n");
 	disableBrownOut();
 	setupParameters();
 	setupLED();
@@ -37,9 +37,9 @@ void setup() {
 	setupIMU();
 	setupRC();
 	setLED(false);
-	print("初始化完成！\n");
+	print("Initialization complete!\n");
 #if WEB_RC_ENABLED
-	print("Web RC地址: http://192.168.4.1:8080\n");
+	print("Web RC address: http://192.168.4.1:8080\n");
 #endif
 }
 

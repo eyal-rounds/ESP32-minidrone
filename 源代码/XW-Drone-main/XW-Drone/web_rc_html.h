@@ -4,11 +4,11 @@
 
 const char webRCIndexHtml[] PROGMEM = R"rawliteral(
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
-<title>欣薇无人机遥控器</title>
+<title>XW Drone Controller</title>
 <style>
 /*======== 响应式变量 ========*/
 :root{
@@ -147,25 +147,25 @@ body{font-family:'Roboto Mono',Arial,"Microsoft YaHei",sans-serif;background:#3c
 <div class="container">
   <!-- 顶部状态栏 -->
   <div class="header">
-    <h1>欣薇无人机网页遥控器</h1>
+    <h1>XW Drone Web Controller</h1>
     <div class="status-bar">
-      <div class="status-item"><span class="status-dot" id="status-dot"></span><span id="connection-text">连接中...</span></div>
-      <div class="status-item" id="armed-status-item" style="background:rgba(255,51,51,0.15)"><span id="armed-status" style="color:#ff6666">已上锁</span></div>
-      <div class="status-item"><span>飞行模式</span><span id="flight-mode">自稳</span></div>
-      <div class="status-item"><span>电池电压</span><span id="battery">-</span></div>
-      <div class="status-item"><span>遥控延迟</span><span id="latency">-</span></div>
-      <div class="status-item"><span>丢包率</span><span id="packet-loss">0%</span></div>
-      <div class="status-item"><span>油门:</span><span id="left-y">0</span><span>%</span></div>
-      <div class="status-item"><span>偏航:</span><span id="left-x">0</span></div>
-      <div class="status-item"><span>横滚:</span><span id="right-x">0</span></div>
-      <div class="status-item"><span>俯仰:</span><span id="right-y">0</span></div>
+      <div class="status-item"><span class="status-dot" id="status-dot"></span><span id="connection-text">Connecting...</span></div>
+      <div class="status-item" id="armed-status-item" style="background:rgba(255,51,51,0.15)"><span id="armed-status" style="color:#ff6666">Disarmed</span></div>
+      <div class="status-item"><span>Mode</span><span id="flight-mode">Stabilize</span></div>
+      <div class="status-item"><span>Battery</span><span id="battery">-</span></div>
+      <div class="status-item"><span>Latency</span><span id="latency">-</span></div>
+      <div class="status-item"><span>Packet loss</span><span id="packet-loss">0%</span></div>
+      <div class="status-item"><span>Throttle:</span><span id="left-y">0</span><span>%</span></div>
+      <div class="status-item"><span>Yaw:</span><span id="left-x">0</span></div>
+      <div class="status-item"><span>Roll:</span><span id="right-x">0</span></div>
+      <div class="status-item"><span>Pitch:</span><span id="right-y">0</span></div>
     </div>
   </div>
 
   <div class="content">
     <!-- 左摇杆 -->
     <div class="joystick-container">
-      <div class="joystick-title">左摇杆 (油门/偏航)</div>
+      <div class="joystick-title">Left stick (Throttle/Yaw)</div>
       <div class="joystick-wrapper">
         <div class="joystick" id="joystick-left"><div class="joystick-knob" id="knob-left"></div></div>
       </div>
@@ -178,7 +178,7 @@ body{font-family:'Roboto Mono',Arial,"Microsoft YaHei",sans-serif;background:#3c
 
     <!-- 右摇杆 -->
     <div class="joystick-container">
-      <div class="joystick-title">右摇杆 (俯仰/横滚)</div>
+      <div class="joystick-title">Right stick (Pitch/Roll)</div>
       <div class="joystick-wrapper">
         <div class="joystick" id="joystick-right"><div class="joystick-knob" id="knob-right"></div></div>
       </div>
@@ -189,13 +189,13 @@ body{font-family:'Roboto Mono',Arial,"Microsoft YaHei",sans-serif;background:#3c
   <div id="console-panel" class="console-panel" style="display:none">
     <div id="console-output" class="console-output"></div>
     <div style="display:flex;gap:6px;touch-action:auto">
-      <input id="console-input" placeholder="输入命令 (ps/imu/rc/arm/disarm/help)..."
+      <input id="console-input" placeholder="Enter command (ps/imu/rc/arm/disarm/help)..."
         style="flex:1;background:rgba(0,0,0,.6);border:1px solid rgba(100,100,100,.5);border-radius:6px;color:#0f8;padding:4px 8px;font-size:0.7rem;font-family:'Courier New',monospace;touch-action:auto">
-      <button onclick="sendConsoleCmd()" style="background:#1a73e8;border:none;border-radius:6px;color:#fff;padding:4px 10px;font-size:0.7rem;cursor:pointer;touch-action:auto">发送</button>
+      <button onclick="sendConsoleCmd()" style="background:#1a73e8;border:none;border-radius:6px;color:#fff;padding:4px 10px;font-size:0.7rem;cursor:pointer;touch-action:auto">Send</button>
     </div>
   </div>
   <!-- 版权页脚 -->
-  <div class="footer"><a href="https://oshwhub.com/songge8/project_qqqyfdkm" target="_blank">琛光无人机开源项目</a></div>
+  <div class="footer"><a href="https://oshwhub.com/songge8/project_qqqyfdkm" target="_blank">Chenguang Open-source Drone Project</a></div>
 </div>
 
 <script>
@@ -237,11 +237,11 @@ const CONSOLE_PAGE_LIMIT = 20;
 
 /*======================== 按钮配置（2×3 六宫格）========================*/
 const buttonConfigs = [
-  {icon:"🔓",label:"解锁",   color:"#00ff88",desc:"解锁电机"},
-  {icon:"🔒",label:"上锁",   color:"#ff3333",desc:"锁定电机"},
-  {icon:"🛑",label:"急停",   color:"#ff0055",desc:"紧急停止"},
-  {icon:"🔄",label:"切换模式", color:"#00cfff",desc:"自稳→特技→定高 循环切换"},
-  {icon:"🖥",label:"调试",   color:"#4a9eff",desc:"调试控制台"}
+  {icon:"🔓",label:"Arm",   color:"#00ff88",desc:"Arm motors"},
+  {icon:"🔒",label:"Disarm",   color:"#ff3333",desc:"Disarm motors"},
+  {icon:"🛑",label:"E-stop",   color:"#ff0055",desc:"Emergency stop"},
+  {icon:"🔄",label:"Mode", color:"#00cfff",desc:"Cycle Stabilize → Acro → Alt Hold"},
+  {icon:"🖥",label:"Debug",   color:"#4a9eff",desc:"Debug console"}
 ];
 
 /*======================== 初始化 ========================*/
@@ -430,33 +430,33 @@ function sendToESP(url, data) {
     .then(resp => {
       consecutiveFails = 0;
       updateConnectionStatus(true);
-      const names = ['直控','特技','自稳','定高','自动'];
+      const names = ['Direct','Acro','Stabilize','Alt Hold','Auto'];
 
       // 模式切换结果
       if (resp.m !== undefined) {
         if (resp.m !== currentFlightMode) {
-          if (!resp.warn) showToast('✅ 已切换：' + (names[resp.m] || '未知'));
+          if (!resp.warn) showToast('✅ Mode changed: ' + (names[resp.m] || 'Unknown'));
           const leftTouched = [...touches.values()].includes('left');
           if (!leftTouched) resetLeftStick(resp.m === 3 ? 0 : -100);
         }
         currentFlightMode = resp.m;
-        document.getElementById('flight-mode').textContent = names[resp.m] || '自稳';
+        document.getElementById('flight-mode').textContent = names[resp.m] || 'Stabilize';
       }
 
       // ARM 状态更新 + 结果 toast
       if (resp.arm !== undefined) {
         const el   = document.getElementById('armed-status');
         const item = document.getElementById('armed-status-item');
-        el.textContent = resp.arm ? '已解锁' : '已上锁';
+        el.textContent = resp.arm ? 'Armed' : 'Disarmed';
         item.style.background = resp.arm ? 'rgba(0,255,136,0.15)' : 'rgba(255,51,51,0.15)';
         el.style.color = resp.arm ? '#00ff88' : '#ff6666';
         if (!resp.warn) {
           if (lastPressedButton === 0)
-            showToast(resp.arm ? '✅ 已解锁' : '❌ 解锁失败');
+            showToast(resp.arm ? '✅ Armed' : '❌ Arming failed');
           else if (lastPressedButton === 1)
-            showToast(resp.arm ? '⚠️ 上锁失败' : '🔒 已上锁');
+            showToast(resp.arm ? '⚠️ Disarming failed' : '🔒 Disarmed');
           else if (lastPressedButton === 2)
-            showToast('🛑 电机已停止');
+            showToast('🛑 Motors stopped');
         }
       }
 
@@ -491,8 +491,8 @@ function updateConnectionStatus(connected) {
   connectionOk = connected;
   const dot  = document.getElementById('status-dot');
   const text = document.getElementById('connection-text');
-  if (connected) { dot.className='status-dot connected'; text.textContent='已连接'; text.style.color='#0f8'; }
-  else           { dot.className='status-dot disconnected'; text.textContent='连接断开'; text.style.color='#f33'; }
+  if (connected) { dot.className='status-dot connected'; text.textContent='Connected'; text.style.color='#0f8'; }
+  else           { dot.className='status-dot disconnected'; text.textContent='Disconnected'; text.style.color='#f33'; }
 }
 /*======================== 油门位置重置 ========================*/
 function resetLeftStick(targetRawY) {
@@ -530,9 +530,9 @@ function handleButton(idx) {
   // state=1 的响应返回时 interpretWebRC 还未执行（armed 未变）；
   // state=0 的响应返回时 armed 已由 control 循环更新，才是真实结果。
   if (idx === 0 || idx === 1 || idx === 2) {
-    if (idx === 0)      showToast('🔓 解锁中...');
-    else if (idx === 1) showToast('🔒 上锁中...');
-    else if (idx === 2) showToast('🛑 急停指令发送中...');
+    if (idx === 0)      showToast('🔓 Arming...');
+    else if (idx === 1) showToast('🔒 Disarming...');
+    else if (idx === 2) showToast('🛑 Sending emergency stop...');
     sendButtonData(idx, 1);
     setTimeout(() => {
       lastPressedButton = idx; // 在 state=0 发出前标记，确保用 state=0 的响应判断结果
@@ -626,7 +626,7 @@ function sendConsoleCmd() {
     .then(r => r.json())
     .then(resp => {
       if (!resp.ok) {
-        if (resp.e === 'queue full') showToast('⚠️ 命令队列已满，请稍后重试');
+        if (resp.e === 'queue full') showToast('⚠️ Command queue full. Try again shortly.');
         return;
       }
       fetchConsoleLogs();
