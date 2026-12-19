@@ -209,21 +209,25 @@ bool handleJSONProtocol(String& body) {
         case 1: { // 摇杆数据
             float th = 0, r = 0, p = 0, y = 0;
             uint32_t ts = 0;
-            if ((v = findJsonValue(json, "\"th\""))) th = atof(v);
-            if ((v = findJsonValue(json, "\"r\"")))  r  = atof(v);
-            if ((v = findJsonValue(json, "\"p\"")))  p  = atof(v);
-            if ((v = findJsonValue(json, "\"y\"")))  y  = atof(v);
+            if (!(v = findJsonValue(json, "\"th\""))) return false;
+            { char* end; th = strtof(v, &end); if (end == v || !isfinite(th) || fabsf(th) > 100) return false; }
+            if (!(v = findJsonValue(json, "\"r\""))) return false;
+            { char* end; r = strtof(v, &end); if (end == v || !isfinite(r) || fabsf(r) > 100) return false; }
+            if (!(v = findJsonValue(json, "\"p\""))) return false;
+            { char* end; p = strtof(v, &end); if (end == v || !isfinite(p) || fabsf(p) > 100) return false; }
+            if (!(v = findJsonValue(json, "\"y\""))) return false;
+            { char* end; y = strtof(v, &end); if (end == v || !isfinite(y) || fabsf(y) > 100) return false; }
             if ((v = findJsonValue(json, "\"ts\""))) ts = atol(v);
             setWebRCInput(r, p, y, th, webRCButtons);
             break;
         }
         case 2: { // 按钮事件
-            int idx = 0, state = 0;
+            int idx = -1, state = -1;
             uint32_t ts = 0;
             if ((v = findJsonValue(json, "\"b\"")))  idx   = atoi(v);
             if ((v = findJsonValue(json, "\"s\"")))  state = atoi(v);
             if ((v = findJsonValue(json, "\"ts\""))) ts    = atol(v);
-            if (idx >= 0 && idx < 16) {
+            if (idx >= 0 && idx < 16 && (state == 0 || state == 1) && isWebRCEnabled()) {
                 if (state) webRCButtons |=  (1 << idx);
                 else       webRCButtons &= ~(1 << idx);
                 // Buttons do not refresh joystick freshness.
@@ -393,7 +397,9 @@ void readWebRC() {
     if (isWebRCEnabled()) {
         webRCEnabled = useWebRC = true;
     } else {
+        if (useWebRC && armed) disarmFlight();
         webRCEnabled = useWebRC = false;
+        webRCButtons = 0;
     }
 }
 
