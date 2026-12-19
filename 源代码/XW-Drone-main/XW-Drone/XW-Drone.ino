@@ -9,6 +9,9 @@
 #include <esp_system.h>
 
 #define WIFI_ENABLED 1
+#if WIFI_ENABLED
+#include <WiFi.h> // Types must be visible before Arduino-generated prototypes.
+#endif
 #define WEB_RC_ENABLED 1  // 启用Web遥控器
 
 float t = NAN; // current step time, s
