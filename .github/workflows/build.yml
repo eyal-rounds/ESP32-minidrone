@@ -1,6 +1,7 @@
 name: Build XW-Drone firmware
 on:
   push:
+    branches: ['**']
   pull_request:
     branches: [main, master]
   workflow_dispatch:
@@ -34,3 +35,52 @@ jobs:
           name: firmware-esp32s3
           path: dist/esp32s3/
           if-no-files-found: error
+  release:
+    name: Publish numbered firmware release
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref_type == 'branch'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download firmware artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: firmware-*
+          path: artifacts
+      - name: Package and publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ github.run_number }}
+          COMMIT: ${{ github.sha }}
+          BRANCH: ${{ github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          for target in esp32 esp32c3 esp32s3; do
+            dir="artifacts/firmware-$target"
+            test -s "$dir/XW-Drone.ino.bin"
+            test -s "$dir/XW-Drone.ino.merged.bin"
+            (cd "$dir" && zip -qr "../../release/firmware-$target-$VERSION.zip" .)
+          done
+          (cd release && sha256sum *.zip > SHA256SUMS)
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            # A rerun keeps its original integer version. Never overwrite a
+            # release whose tag refers to a different commit.
+            tagged_sha="$(gh api "repos/$GH_REPO/git/ref/tags/$VERSION" --jq '.object.sha')"
+            test "$tagged_sha" = "$COMMIT"
+            gh release upload "$VERSION" release/*.zip release/SHA256SUMS --clobber
+          else
+            flags=()
+            if [[ "$BRANCH" != "$DEFAULT_BRANCH" ]]; then
+              flags+=(--prerelease --latest=false)
+            fi
+            printf 'Build %s\n\nBranch: %s\nCommit: %s\nCI: %s\n' \
+              "$VERSION" "$BRANCH" "$COMMIT" "$RUN_URL" > release-notes.md
+            gh release create "$VERSION" release/*.zip release/SHA256SUMS \
+              --target "$COMMIT" --title "$VERSION" --notes-file release-notes.md "${flags[@]}"
+          fi
