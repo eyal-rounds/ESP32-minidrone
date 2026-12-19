@@ -74,7 +74,7 @@ extern float batteryVoltage;  // battery.ino
 
 extern bool imuOK, imuSampleValid, motorsOK;
 extern bool maintenanceActive;
-extern float controlTime;
+extern float controlTime, rcLossTimeout;
 
 void resetControllers() {
 	rollRatePID.reset(); pitchRatePID.reset(); yawRatePID.reset();
