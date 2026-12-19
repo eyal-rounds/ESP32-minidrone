@@ -6,8 +6,12 @@
 #include "vector.h"
 #include "quaternion.h"
 #include "util.h"
+#include <esp_system.h>
 
 #define WIFI_ENABLED 1
+#if WIFI_ENABLED
+#include <WiFi.h> // Types must be visible before Arduino-generated prototypes.
+#endif
 #define WEB_RC_ENABLED 1  // 启用Web遥控器
 
 float t = NAN; // current step time, s
@@ -23,8 +27,8 @@ bool landed; // are we landed and stationary
 
 void setup() {
 	Serial.begin(115200);
-	print("Initializing firmware!\n");
-	disableBrownOut();
+	print("Initializing firmware! Reset reason=%d\n", (int)esp_reset_reason());
+	// Keep the SDK brownout protection enabled.
 	setupParameters();
 	setupLED();
 	setupMotors();
@@ -63,4 +67,6 @@ void loop() {
 	logData();
 	syncParameters();
 	updateLED();
+	// Let the idle task and network stack run even when IMU acquisition fails.
+	if (!imuSampleValid) delay(1);
 }

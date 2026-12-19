@@ -6,6 +6,8 @@
 #include <WiFiAP.h>
 #include <WiFiUdp.h>
 #include "Preferences.h"
+#include <atomic>
+#include <esp_system.h>
 
 extern Preferences storage; // 复用主存储
 
@@ -16,22 +18,43 @@ int udpRemotePort = 14550;
 IPAddress udpRemoteIP = "255.255.255.255";
 
 WiFiUDP udp;
+static std::atomic<unsigned> apJoins{0}, apLeaves{0}, staLeaves{0}, lastDisconnectReason{0};
+static bool wifiStarted = false;
+
+// Event callback runs on the network task. Only update atomic diagnostics here.
+void onDroneWiFiEvent(arduino_event_id_t event, arduino_event_info_t info) {
+	switch (event) {
+	case ARDUINO_EVENT_WIFI_AP_STACONNECTED: ++apJoins; break;
+	case ARDUINO_EVENT_WIFI_AP_STADISCONNECTED: ++apLeaves; lastDisconnectReason = info.wifi_ap_stadisconnected.reason; break;
+	case ARDUINO_EVENT_WIFI_STA_DISCONNECTED: ++staLeaves; lastDisconnectReason = info.wifi_sta_disconnected.reason; break;
+	default: break;
+	}
+}
 
 void setupWiFi() {
 	print("Setup Wi-Fi\n");
+	WiFi.onEvent(onDroneWiFiEvent);
 	if (wifiMode == W_AP) {
-		WiFi.softAP(
+		WiFi.mode(WIFI_AP);
+		wifiStarted = WiFi.softAP(
 			storage.getString("WIFI_AP_SSID", "XW_Drone_WiFi").c_str(),
 			storage.getString("WIFI_AP_PASS", "12345678").c_str()
 		);
 	} else if (wifiMode == W_STA) {
+		WiFi.mode(WIFI_STA);
+		WiFi.setAutoReconnect(true);
 		WiFi.begin(
 			storage.getString("WIFI_STA_SSID", "").c_str(),
 			storage.getString("WIFI_STA_PASS", "").c_str()
 		);
+		wifiStarted = true;
+	} else {
+		WiFi.mode(WIFI_OFF);
+		return;
 	}
-	WiFi.setSleep(false); // disable power save
-	udp.begin(udpLocalPort);
+	if (!wifiStarted) { print("Wi-Fi AP startup failed\n"); return; }
+	if (!WiFi.setSleep(false)) print("Wi-Fi power-save configuration failed\n");
+	if (!udp.begin(udpLocalPort)) print("MAVLink UDP bind failed\n");
 }
 
 void sendWiFi(const uint8_t *buf, int len) {
@@ -42,12 +65,15 @@ void sendWiFi(const uint8_t *buf, int len) {
 }
 
 int receiveWiFi(uint8_t *buf, int len) {
-	udp.parsePacket();
+	if (udp.parsePacket() <= 0) return 0;
 	if (udp.remoteIP()) udpRemoteIP = udp.remoteIP();
-	return udp.read(buf, len);
+	int n = udp.read(buf, len);
+	return n > 0 ? n : 0;
 }
 
 void printWiFiInfo() {
+	print("Wi-Fi events: AP joins=%u leaves=%u STA disconnects=%u last reason=%u\n", apJoins.load(), apLeaves.load(), staLeaves.load(), lastDisconnectReason.load());
+	print("Reset reason=%d free heap=%u minimum heap=%u\n", (int)esp_reset_reason(), ESP.getFreeHeap(), ESP.getMinFreeHeap());
 	if (WiFi.getMode() == WIFI_MODE_AP) {
 		print("Mode: Access Point (AP)\n");
 		print("MAC: %s\n", WiFi.softAPmacAddress().c_str());

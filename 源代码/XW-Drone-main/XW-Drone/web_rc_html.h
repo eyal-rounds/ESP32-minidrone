@@ -220,6 +220,7 @@ const MIN_CHANGE_THRESHOLD = 0.5;
 // 固定参数常量（替代前端参数调节面板，与后端 CONFIG_ 对应）
 const DEADZONE = 3;   // 死区（已移至后端 stickDeadzone 统一处理，前端不再使用）
 const EXPO    = 40;   // 指数曲线 40%
+let joystickInFlight = false;
 let consecutiveFails = 0; // 连续失败计数，>=3 才判定断连
 let currentFlightMode = 2; // 当前飞行模式编号（与后端同步：2=自稳）
 
@@ -284,7 +285,7 @@ function initButtons() {
 }
 
 function initNetwork() {
-  updateConnectionStatus(true);
+  updateConnectionStatus(false);
   setInterval(updateNetworkStatus, 2000);
 }
 
@@ -359,8 +360,10 @@ function checkAndSendChanges() {
 
 /*======================== 数据发送函数 ========================*/
 function sendJoystickData() {
+  if (joystickInFlight) return;
+  joystickInFlight = true;
   sendToESP('/web_rc', { t:1, th:Math.round(currentValues.throttle), r:Math.round(currentValues.roll),
-    p:Math.round(currentValues.pitch), y:Math.round(currentValues.yaw), ts:performance.now() });
+    p:Math.round(currentValues.pitch), y:Math.round(currentValues.yaw), ts:performance.now() }).finally(() => { joystickInFlight = false; });
   lastSentValues = {...currentValues};
   packetStats.sent++;
 }
@@ -425,7 +428,9 @@ function updateJoystickPosition(side, clientX, clientY) {
 /*======================== 网络处理 ========================*/
 function sendToESP(url, data) {
   const t0 = performance.now();
-  fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data) })
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 1500);
+  return fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data), signal:controller.signal })
     .then(r => { if (!r.ok) throw new Error(); updateLatency(performance.now() - t0); return r.json(); })
     .then(resp => {
       consecutiveFails = 0;
@@ -466,8 +471,9 @@ function sendToESP(url, data) {
       lastPressedButton = -1; // 清空，避免摇杆包轮询触发
     })
     .catch(() => {
+      if (data.t === 1) packetStats.lost++;
       if (++consecutiveFails >= 3) updateConnectionStatus(false);
-    });
+    }).finally(() => clearTimeout(timer));
 }
 
 function updateLatency(latency) {
