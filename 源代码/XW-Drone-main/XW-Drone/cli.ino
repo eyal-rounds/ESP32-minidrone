@@ -30,7 +30,7 @@ const char* motd =
 "p <name> <value> - Set parameter\n"
 "p MOT_PIN_FL 14 - Example: set front-left motor pin to 14\n"
 "preset - Reset parameter storage; run after setting parameters\n"
-"mfr, mfl, mrr, mrl - Test motors (motors run at full speed; remove propellers for safety!)\n"
+"mfr, mfl, mrr, mrl - Test motors (motors run at 30% duty; remove propellers for safety!)\n"
 "ca - Calibrate gyro and accelerometer\n"
 "ps - Show pitch/roll/yaw attitude\n"
 "cr - Calibrate RC transmitter\n"
@@ -80,6 +80,8 @@ void pause(float duration) {
 	}
 }
 
+bool maintenanceActive = false;
+
 void doCommand(String str, bool echo = false) {
 	// parse command
 	String command, arg0, arg1;
@@ -92,6 +94,10 @@ void doCommand(String str, bool echo = false) {
 	}
 
 	command.toLowerCase();
+	if (maintenanceActive && command != "disarm") return;
+	if (armed && command != "disarm") { print("Disarm before using console commands\n"); return; }
+	struct MaintenanceGuard { ~MaintenanceGuard() { maintenanceActive = false; } } guard;
+	maintenanceActive = command != "arm" && command != "disarm";
 
 	// execute command
 	if (command == "help" || command == "motd") {
@@ -123,9 +129,9 @@ void doCommand(String str, bool echo = false) {
 		printIMUCalibration();
 		print("landed: %d\n", landed);
 	} else if (command == "arm") {
-		armed = true;
+		if (!requestArm()) print("Arming safety check failed\n");
 	} else if (command == "disarm") {
-		armed = false;
+		disarmFlight();
 	} else if (command == "raw") {
 		mode = RAW;
 	} else if (command == "stab") {

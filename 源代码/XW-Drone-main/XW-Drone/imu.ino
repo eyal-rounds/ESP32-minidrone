@@ -9,6 +9,25 @@
 #include "board_config.h"
 
 MPU9250 imu(SPI, BOARD_SPI_CS);
+bool imuOK = false;
+bool imuSampleValid = false;
+Vector calibrationMin, calibrationMax;
+bool calibrationOK = false;
+
+// Poll the actual data-ready bit with a deadline; the library's waitForData
+// can block indefinitely and discards the driver's read result.
+bool readIMUSample() {
+	if (!imuOK) return false;
+	uint32_t start = micros();
+	while (!imu.read()) {
+		if (uint32_t(micros() - start) >= 10000) {
+			imuOK = imuSampleValid = false;
+			return false;
+		}
+		delayMicroseconds(50);
+	}
+	return true;
+}
 
 // IMU 安装方向（欧拉角，单位 rad）。默认值 (0, 0, -PI/2) 对应本 PCB 的安装方式：
 // 芯片正面朝上，X 丝印→飞行器右侧，Y 丝印→飞行器前方 → 转换公式 Vector(data.y, -data.x, data.z)
@@ -23,20 +42,22 @@ LowPassFilter<Vector> gyroBiasFilter(0.001); // 陀螺仪偏置低通估计滤�
 void setupIMU() {
 	print("Setup IMU\n");
 	SPI.begin(BOARD_SPI_SCK, BOARD_SPI_MISO, BOARD_SPI_MOSI, BOARD_SPI_CS);
-	imu.begin();
-	configureIMU();
+	imuOK = imu.begin();
+	if (imuOK) configureIMU();
+	if (!imuOK) print("IMU initialization failed; arming inhibited\n");
 }
 
 void configureIMU() {
-	imu.setAccelRange(imu.ACCEL_RANGE_4G);
-	imu.setGyroRange(imu.GYRO_RANGE_2000DPS);
-	imu.setDLPF(imu.DLPF_MAX);
-	imu.setRate(imu.RATE_1KHZ_APPROX);
-	imu.setupInterrupt();
+	imuOK = imuOK && imu.setAccelRange(imu.ACCEL_RANGE_4G)
+		&& imu.setGyroRange(imu.GYRO_RANGE_2000DPS)
+		&& imu.setDLPF(imu.DLPF_MAX)
+		&& imu.setRate(imu.RATE_1KHZ_APPROX);
+	imuSampleValid = false;
 }
 
 void readIMU() {
-	imu.waitForData();
+	imuSampleValid = false;
+	if (!readIMUSample()) return;
 	imu.getGyro(gyro.x, gyro.y, gyro.z);
 	imu.getAccel(acc.x, acc.y, acc.z);
 	calibrateGyroOnce();
@@ -44,9 +65,16 @@ void readIMU() {
 	acc = (acc - accBias) / accScale;
 	gyro = gyro - gyroBias;
 	// rotate to body frame using imuRotation Euler angles
-	Quaternion rotation = Quaternion::fromEuler(imuRotation);
-	acc  = Quaternion::rotateVector(acc,  rotation.inversed());
-	gyro = Quaternion::rotateVector(gyro, rotation.inversed());
+	static Vector previous(NAN, NAN, NAN);
+	static Quaternion rotation;
+	if (previous != imuRotation) {
+		rotation = Quaternion::fromEuler(imuRotation).inversed();
+		previous = imuRotation;
+	}
+	acc = Quaternion::rotateVector(acc, rotation);
+	gyro = Quaternion::rotateVector(gyro, rotation);
+	imuSampleValid = acc.valid() && gyro.valid();
+	if (!imuSampleValid) imuOK = false;
 }
 
 void calibrateGyroOnce() {
@@ -57,8 +85,12 @@ void calibrateGyroOnce() {
 }
 
 void calibrateAccel() {
+	if (armed || !imuOK) return;
+	calibrationMin = Vector(INFINITY, INFINITY, INFINITY);
+	calibrationMax = Vector(-INFINITY, -INFINITY, -INFINITY);
+	calibrationOK = true;
 	print("Calibrating gyro and accelerometer\n");
-	imu.setAccelRange(imu.ACCEL_RANGE_2G); // the most sensitive mode
+	if (!imu.setAccelRange(imu.ACCEL_RANGE_2G)) { imuOK = false; return; } // the most sensitive mode
 
 	print("1/6 Place level: nose forward, bottom down on a flat surface. Ensure it is level. Hold still; calibration starts in 8 seconds.\n");
 	pause(8);
@@ -89,20 +121,28 @@ void calibrateAccel() {
 	pause(8);
 	calibrateAccelOnce();
 
-	printIMUCalibration();
-	print("✓Calibration complete! Place drone upright and run ps to check results.\n");
+	Vector scale = (calibrationMax - calibrationMin) / 2 / ONE_G;
+	Vector bias = (calibrationMax + calibrationMin) / 2;
 	configureIMU();
+	if (calibrationOK && imuOK && scale.valid() && bias.valid() &&
+		scale.x > 0.5f && scale.x < 1.5f && scale.y > 0.5f && scale.y < 1.5f && scale.z > 0.5f && scale.z < 1.5f) {
+		accScale = scale;
+		accBias = bias;
+		print("Calibration complete\n");
+	} else print("Calibration failed; previous values retained\n");
+	printIMUCalibration();
 }
 
 void calibrateAccelOnce() {
 	const int samples = 1000;
-	static Vector accMax(-INFINITY, -INFINITY, -INFINITY);
-	static Vector accMin(INFINITY, INFINITY, INFINITY);
+	if (!calibrationOK) return;
+	Vector &accMax = calibrationMax, &accMin = calibrationMin;
 
 	// Compute the average of the accelerometer readings
 	acc = Vector(0, 0, 0);
 	for (int i = 0; i < samples; i++) {
-		imu.waitForData();
+		if (!readIMUSample()) { calibrationOK = false; return; }
+		if (i % 10 == 0) delay(1);
 		Vector sample;
 		imu.getAccel(sample.x, sample.y, sample.z);
 		acc = acc + sample;
@@ -117,8 +157,7 @@ void calibrateAccelOnce() {
 	if (acc.y < accMin.y) accMin.y = acc.y;
 	if (acc.z < accMin.z) accMin.z = acc.z;
 	// Compute scale and bias
-	accScale = (accMax - accMin) / 2 / ONE_G;
-	accBias = (accMax + accMin) / 2;
+	// Commit only after all six orientations succeed.
 }
 
 void printIMUCalibration() {
@@ -134,7 +173,7 @@ void printIMUInfo() {
 	print("rate: %.0f\n", loopRate);
 	print("gyro: %f %f %f\n", gyro.x, gyro.y, gyro.z);
 	print("acc: %f %f %f\n", acc.x, acc.y, acc.z);
-	imu.waitForData();
+	if (!readIMUSample()) return;
 	Vector rawGyro, rawAcc;
 	imu.getGyro(rawGyro.x, rawGyro.y, rawGyro.z);
 	imu.getAccel(rawAcc.x, rawAcc.y, rawAcc.z);

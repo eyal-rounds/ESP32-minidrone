@@ -5,13 +5,17 @@
 
 #include "util.h"
 #include "board_config.h"
+#include <driver/gpio.h>
 
 float motors[4]; // normalized motor thrusts in range [0..1]
 
 // 电机引脚（对应 MOTOR_REAR_LEFT=0, MOTOR_REAR_RIGHT=1, MOTOR_FRONT_RIGHT=2, MOTOR_FRONT_LEFT=3）
 int motorPins[4] = BOARD_MOTOR_PINS; // RL, RR, FR, FL
 
-int pwmFrequency = 78000;
+int pwmFrequency = 25000;
+bool motorsOK = false;
+static int attachedMotorPins[4] = {-1, -1, -1, -1};
+bool motorTestActive = false;
 int pwmResolution = 10;
 int pwmStop = 0;
 int pwmMin = 0;
@@ -24,19 +28,34 @@ const int MOTOR_FRONT_RIGHT = 2;
 const int MOTOR_FRONT_LEFT = 3;
 
 void setupMotors() {
-	print("Setup Motors\n");
-
-	// configure pins
-	for (int i = 0; i < 4; i++) {
-		ledcAttach(motorPins[i], pwmFrequency, pwmResolution);
-		pwmFrequency = ledcChangeFrequency(motorPins[i], pwmFrequency, pwmResolution); // when reconfiguring
+	motorsOK = false;
+	memset(motors, 0, sizeof(motors));
+	for (int &pin : attachedMotorPins) {
+		if (pin >= 0) { ledcDetach(pin); pinMode(pin, OUTPUT); digitalWrite(pin, LOW); pin = -1; }
 	}
-
+	if (pwmFrequency <= 0 || pwmResolution < 1 || pwmResolution > 14) return;
+	for (int i = 0; i < 4; ++i) {
+		if (!GPIO_IS_VALID_OUTPUT_GPIO(motorPins[i])) return;
+		for (int j = 0; j < i; ++j) if (motorPins[i] == motorPins[j]) return;
+	}
+	for (int i = 0; i < 4; ++i) {
+		pinMode(motorPins[i], OUTPUT);
+		digitalWrite(motorPins[i], LOW);
+	}
+	for (int i = 0; i < 4; ++i) {
+		if (!ledcAttach(motorPins[i], pwmFrequency, pwmResolution)) {
+			print("Motor PWM initialization failed; arming inhibited\n");
+			return;
+		}
+		attachedMotorPins[i] = motorPins[i];
+		if (!ledcWrite(motorPins[i], 0)) return;
+	}
+	motorsOK = true;
 	sendMotors();
-	print("Motors initialized\n");
 }
-
+ 
 int getDutyCycle(float value) {
+	if (!isfinite(value)) value = 0;
 	value = constrain(value, 0, 1);
 	if (pwmMax >= 0) { // pwm 时间模式（接 ESC 用）
 		float pwm = mapf(value, 0, 1, pwmMin, pwmMax);
@@ -50,7 +69,8 @@ int getDutyCycle(float value) {
 
 void sendMotors() {
 	for (int i = 0; i < 4; i++) {
-		ledcWrite(motorPins[i], getDutyCycle(motors[i]));
+		if (attachedMotorPins[i] < 0) continue;
+		if (!ledcWrite(attachedMotorPins[i], getDutyCycle(motorsOK && (armed || motorTestActive) ? motors[i] : 0))) motorsOK = false;
 	}
 }
 
@@ -60,11 +80,14 @@ bool motorsActive() {
 
 void testMotor(int n) {
 	print("Testing motor %d\n", n);
-	motors[n] = 1;
+	if (armed || !motorsOK || n < 0 || n >= 4) return;
+	motorTestActive = true;
+	motors[n] = 0.3f;
 	delay(50); // ESP32 may need to wait until the end of the current cycle to change duty https://github.com/espressif/arduino-esp32/issues/5306
 	sendMotors();
 	pause(3);
 	motors[n] = 0;
+	motorTestActive = false;
 	sendMotors();
 	print("Done\n");
 }

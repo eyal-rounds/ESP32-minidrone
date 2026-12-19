@@ -8,7 +8,7 @@ ENV ARDUINO_DIRECTORIES_DATA=/opt/arduino/data \
     ARDUINO_DIRECTORIES_USER=/opt/arduino/user \
     ARDUINO_NETWORK_CONNECTION_TIMEOUT=300s \
     ESP32_INDEX=https://espressif.github.io/arduino-esp32/package_esp32_index.json
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl make python3 xz-utils unzip && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl make g++ python3 xz-utils unzip && rm -rf /var/lib/apt/lists/*
 RUN set -eux; \
     arch="$(dpkg --print-architecture)"; \
     case "$arch" in amd64) suffix=Linux_64bit;; arm64) suffix=Linux_ARM64;; *) exit 1;; esac; \

@@ -4,9 +4,14 @@
 float loopRate; // Hz
 
 void step() {
-	float now = micros() / 1000000.0;
-	dt = now - t;
-	t = now;
+	static uint32_t previous = micros();
+	static uint64_t elapsed = 0;
+	uint32_t now = micros();
+	uint32_t delta = now - previous;
+	previous = now;
+	elapsed += delta;
+	dt = delta * 0.000001f;
+	t = elapsed * 0.000001;
 
 	if (!(dt > 0)) {
 		dt = 0; // assume dt to be zero on first step and on reset

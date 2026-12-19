@@ -53,7 +53,7 @@ void sendMavlink() {
 			channels[0], channels[1], channels[2], channels[3], channels[4], channels[5], channels[6], channels[7], UINT8_MAX);
 		if (channels[0] != 0) sendMessage(&msg); // 0 means no RC input
 
-		float controls[8];
+		float controls[8] = {};
 		memcpy(controls, motors, sizeof(motors));
 		mavlink_msg_actuator_control_target_pack(mavlinkSysId, MAV_COMP_ID_AUTOPILOT1, &msg, time, 0, controls);
 		sendMessage(&msg);
@@ -95,6 +95,7 @@ void handleMavlink(const void *_msg) {
 		mavlink_msg_manual_control_decode(&msg, &m);
 		if (m.target && m.target != mavlinkSysId) return; // 0 is broadcast
 
+		if (maintenanceActive || m.z < 0 || m.z > 1000 || abs(m.x) > 1000 || abs(m.y) > 1000 || abs(m.r) > 1000) return;
 		controlThrottle = m.z / 1000.0f;
 		controlPitch = m.x / 1000.0f;
 		controlRoll = m.y / 1000.0f;
@@ -122,10 +123,12 @@ void handleMavlink(const void *_msg) {
 		if (m.target_system && m.target_system != mavlinkSysId) return;
 
 		char name[MAVLINK_MSG_PARAM_REQUEST_READ_FIELD_PARAM_ID_LEN + 1];
-		strlcpy(name, m.param_id, sizeof(name)); // param_id might be not null-terminated
+		memcpy(name, m.param_id, sizeof(name) - 1);
+		name[sizeof(name) - 1] = '\0';
 		float value = strlen(name) == 0 ? getParameter(m.param_index) : getParameter(name);
 		if (m.param_index != -1) {
-			memcpy(name, getParameterName(m.param_index), 16);
+			if (m.param_index < 0 || m.param_index >= parametersCount()) return;
+			strlcpy(name, getParameterName(m.param_index), sizeof(name));
 		}
 		mavlink_message_t msg;
 		mavlink_msg_param_value_pack(mavlinkSysId, MAV_COMP_ID_AUTOPILOT1, &msg,
@@ -139,7 +142,8 @@ void handleMavlink(const void *_msg) {
 		if (m.target_system && m.target_system != mavlinkSysId) return;
 
 		char name[MAVLINK_MSG_PARAM_SET_FIELD_PARAM_ID_LEN + 1];
-		strlcpy(name, m.param_id, sizeof(name)); // param_id might be not null-terminated
+		memcpy(name, m.param_id, sizeof(name) - 1);
+		name[sizeof(name) - 1] = '\0';
 		bool success = setParameter(name, m.param_value);
 		if (!success) return;
 		// send ack
@@ -165,11 +169,14 @@ void handleMavlink(const void *_msg) {
 		if (m.target_system && m.target_system != mavlinkSysId) return;
 
 		char data[MAVLINK_MSG_SERIAL_CONTROL_FIELD_DATA_LEN + 1];
-		strlcpy(data, (const char *)m.data, m.count); // data might be not null-terminated
+		size_t count = min((size_t)m.count, sizeof(data) - 1);
+		memcpy(data, m.data, count);
+		data[count] = '\0';
 		doCommand(data, true);
 	}
 
 	if (msg.msgid == MAVLINK_MSG_ID_SET_ATTITUDE_TARGET) {
+		return; // Unauthenticated autonomous setpoints are not supported.
 		if (mode != AUTO) return;
 
 		mavlink_set_attitude_target_t m;
@@ -192,6 +199,7 @@ void handleMavlink(const void *_msg) {
 	}
 
 	if (msg.msgid == MAVLINK_MSG_ID_SET_ACTUATOR_CONTROL_TARGET) {
+		return; // Unauthenticated direct motor commands are not supported.
 		if (mode != AUTO) return;
 
 		mavlink_set_actuator_control_target_t m;
@@ -236,8 +244,8 @@ void handleMavlink(const void *_msg) {
 
 		if (m.command == MAV_CMD_COMPONENT_ARM_DISARM) {
 			if (m.param1 && controlThrottle > 0.05) return; // don't arm if throttle is not low
-			accepted = true;
-			armed = m.param1 == 1;
+			if (m.param1 == 0) { disarmFlight(); accepted = true; }
+			else if (m.param1 == 1) accepted = requestArm();
 		}
 
 		if (m.command == MAV_CMD_DO_SET_MODE) {

@@ -22,3 +22,9 @@ all: image
 	$(MAKE) compile TARGET=esp32s3
 clean:
 	rm -rf "$(CURDIR)/dist"
+
+.PHONY: tests test-native
+tests: image
+	$(MAKE) test-native
+test-native:
+	docker run --rm --network none -v "$(CURDIR):/workspace:ro" "$(IMAGE)" bash tests/run.sh

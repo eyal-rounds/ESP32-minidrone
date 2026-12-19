@@ -5,7 +5,13 @@
 #include "util.h"
 
 #define LOG_RATE 100
+#if defined(CONFIG_IDF_TARGET_ESP32)
+// Classic ESP32 has a tighter static DRAM linker region. Leave 11.2 KB
+// of additional headroom; preserve the 100 Hz sample rate.
+#define LOG_DURATION 8
+#else
 #define LOG_DURATION 10
+#endif
 #define LOG_SIZE LOG_DURATION * LOG_RATE
 
 Vector attitudeEuler;
