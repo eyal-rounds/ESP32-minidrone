@@ -1,0 +1,36 @@
+name: Build XW-Drone firmware
+on:
+  push:
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build SDK Docker image and firmware
+        run: make all
+      - name: Upload ESP32 firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-esp32
+          path: dist/esp32/
+          if-no-files-found: error
+      - name: Upload ESP32-C3 firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-esp32c3
+          path: dist/esp32c3/
+          if-no-files-found: error
+      - name: Upload ESP32-S3 firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-esp32s3
+          path: dist/esp32s3/
+          if-no-files-found: error
