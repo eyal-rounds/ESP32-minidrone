@@ -17,3 +17,9 @@ Docker pins Arduino CLI 1.3.1, ESP32 core 3.3.8, FlixPeriph 1.10.3 (includes SBU
 Generated firmware is placed under dist/<target>/, including the application, bootloader, partitions and merged binary. The merged image is intended for flash address 0x0 on the matching board. Do not flash a different target's image. Existing checked-in binaries are not overwritten.
 
 GitHub Actions builds all three targets and uploads separate firmware artifacts. Builds do not flash hardware or publish releases. Compilation alone does not validate flight behavior.
+
+## GitHub Releases
+
+Every successful branch push or manual branch build publishes a release tagged with the workflow run number (a plain integer, e.g. `6`). Pull request runs still compile and upload Actions artifacts but do not publish releases, avoiding duplicate releases and write permissions on PR code. Builds on non-default branches are prereleases. Failed or PR-only runs can leave gaps in the numbering. Rerunning a workflow retains the same number and replaces assets only if its release tag points to the same commit. Tag pushes do not start builds.
+
+Each release includes three target-specific ZIP archives containing the CI firmware artifacts and a SHA256SUMS file for integrity verification.
