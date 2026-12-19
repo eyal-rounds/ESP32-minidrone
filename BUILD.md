@@ -16,10 +16,18 @@ Docker pins Arduino CLI 1.3.1, ESP32 core 3.3.8, FlixPeriph 1.10.3 (includes SBU
 
 Generated firmware is placed under dist/<target>/, including the application, bootloader, partitions and merged binary. The merged image is intended for flash address 0x0 on the matching board. Do not flash a different target's image. Existing checked-in binaries are not overwritten.
 
-GitHub Actions builds all three targets and uploads separate firmware artifacts. Builds do not flash hardware or publish releases. Compilation alone does not validate flight behavior.
+GitHub Actions builds all three targets and uploads only the merged flashable binary for each. Builds do not flash hardware. Compilation alone does not validate flight behavior.
 
 ## GitHub Releases
 
 Every successful branch push or manual branch build publishes a release tagged with the workflow run number (a plain integer, e.g. `6`). Pull request runs still compile and upload Actions artifacts but do not publish releases, avoiding duplicate releases and write permissions on PR code. Builds on non-default branches are prereleases. Failed or PR-only runs can leave gaps in the numbering. Rerunning a workflow retains the same number and replaces assets only if its release tag points to the same commit. Tag pushes do not start builds.
 
-Each release includes three target-specific ZIP archives containing the CI firmware artifacts and a SHA256SUMS file for integrity verification.
+Each release includes exactly three custom assets: `XW-Drone-esp32-<version>.bin`, `XW-Drone-esp32c3-<version>.bin`, and `XW-Drone-esp32s3-<version>.bin`. Download only the binary for your chip. These are complete merged images; flash at address `0x0`, not `0x10000`. No extraction or separate bootloader or partition files are needed. GitHub automatically attaches source-code archives; ignore those. Actions artifact downloads may still be ZIP-wrapped by GitHub, but each contains only the merged binary. Use Releases for direct `.bin` downloads.
+
+For example, with esptool v5 and an ESP32-C3, run:
+
+```sh
+esptool --chip esp32c3 --port /dev/ttyACM0 write-flash 0x0 XW-Drone-esp32c3-12.bin
+```
+
+Substitute the actual chip, serial port, and downloaded filename. Disconnect motor power or remove propellers before testing. A full merged flash image can overwrite existing flash settings.

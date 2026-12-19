@@ -21,19 +21,19 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: firmware-esp32
-          path: dist/esp32/
+          path: dist/esp32/XW-Drone.ino.merged.bin
           if-no-files-found: error
       - name: Upload ESP32-C3 firmware
         uses: actions/upload-artifact@v7.0.2
         with:
           name: firmware-esp32c3
-          path: dist/esp32c3/
+          path: dist/esp32c3/XW-Drone.ino.merged.bin
           if-no-files-found: error
       - name: Upload ESP32-S3 firmware
         uses: actions/upload-artifact@v7.0.2
         with:
           name: firmware-esp32s3
-          path: dist/esp32s3/
+          path: dist/esp32s3/XW-Drone.ino.merged.bin
           if-no-files-found: error
   release:
     name: Publish numbered firmware release
@@ -48,7 +48,7 @@ jobs:
         with:
           pattern: firmware-*
           path: artifacts
-      - name: Package and publish
+      - name: Publish merged flashable binaries
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -63,24 +63,22 @@ jobs:
           mkdir -p release
           for target in esp32 esp32c3 esp32s3; do
             dir="artifacts/firmware-$target"
-            test -s "$dir/XW-Drone.ino.bin"
             test -s "$dir/XW-Drone.ino.merged.bin"
-            (cd "$dir" && zip -qr "../../release/firmware-$target-$VERSION.zip" .)
+            cp "$dir/XW-Drone.ino.merged.bin" "release/XW-Drone-$target-$VERSION.bin"
           done
-          (cd release && sha256sum *.zip > SHA256SUMS)
           if gh release view "$VERSION" >/dev/null 2>&1; then
             # A rerun keeps its original integer version. Never overwrite a
             # release whose tag refers to a different commit.
             tagged_sha="$(gh api "repos/$GH_REPO/git/ref/tags/$VERSION" --jq '.object.sha')"
             test "$tagged_sha" = "$COMMIT"
-            gh release upload "$VERSION" release/*.zip release/SHA256SUMS --clobber
+            gh release upload "$VERSION" release/*.bin --clobber
           else
             flags=()
             if [[ "$BRANCH" != "$DEFAULT_BRANCH" ]]; then
               flags+=(--prerelease --latest=false)
             fi
-            printf 'Build %s\n\nBranch: %s\nCommit: %s\nCI: %s\n' \
+            printf 'Build %s\n\nBranch: %s\nCommit: %s\nCI: %s\n\nDownload the single .bin matching your ESP32 chip and flash at address 0x0. These are complete merged images, not application-only binaries.\n' \
               "$VERSION" "$BRANCH" "$COMMIT" "$RUN_URL" > release-notes.md
-            gh release create "$VERSION" release/*.zip release/SHA256SUMS \
+            gh release create "$VERSION" release/*.bin \
               --target "$COMMIT" --title "$VERSION" --notes-file release-notes.md "${flags[@]}"
           fi
