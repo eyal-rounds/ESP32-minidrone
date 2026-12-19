@@ -13,7 +13,7 @@ build: image
 	$(MAKE) compile TARGET="$(TARGET)" FQBN="$(FQBN)"
 compile:
 	@mkdir -p "$(OUT)"
-	docker run --rm --user "$$(id -u):$$(id -g)" -e HOME=/tmp -e ARDUINO_DIRECTORIES_DOWNLOADS=/tmp/arduino-downloads -v "$(CURDIR):/workspace:ro" -v "$(OUT):/out" "$(IMAGE)" arduino-cli compile --fqbn "$(FQBN)" --build-path /tmp/xw-build --output-dir /out "/workspace/$(SKETCH)"
+	docker run --rm --user "$$(id -u):$$(id -g)" -e HOME=/tmp -e ARDUINO_BUILD_CACHE_PATH=/tmp/arduino-cache -e ARDUINO_DIRECTORIES_DOWNLOADS=/tmp/arduino-downloads -v "$(CURDIR):/workspace:ro" -v "$(OUT):/out" "$(IMAGE)" arduino-cli compile --fqbn "$(FQBN)" --build-path /out "/workspace/$(SKETCH)"
 	@test -s "$(OUT)/XW-Drone.ino.bin"
 	@test -s "$(OUT)/XW-Drone.ino.merged.bin"
 all: image
