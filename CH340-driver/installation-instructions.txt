@@ -1,0 +1,5 @@
+Windows CH340/CH341 USB serial driver installation
+
+Double-click CH341SER.EXE and select Install.
+
+If installation fails, the driver may already be installed, or there may be a computer-specific issue. Try uninstalling the existing driver and reinstalling it if necessary.

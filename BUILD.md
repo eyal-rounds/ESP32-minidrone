@@ -31,3 +31,5 @@ esptool --chip esp32c3 --port /dev/ttyACM0 write-flash 0x0 XW-Drone-esp32c3-12.b
 ```
 
 Substitute the actual chip, serial port, and downloaded filename. Disconnect motor power or remove propellers before testing. A full merged flash image can overwrite existing flash settings.
+
+The Arduino sketch is located at `source/XW-Drone-main/XW-Drone/XW-Drone.ino`. Original hardware schematics, Windows USB driver and archived firmware are under `schematics/`, `CH340-driver/` and `firmware/` respectively. Archived binaries are unchanged; use current CI releases for updated firmware.

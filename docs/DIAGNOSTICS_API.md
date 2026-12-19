@@ -135,7 +135,7 @@ MAVLink LOG_REQUEST_DATA (119) returns all slots as LOG_DATA (120), regardless o
 
 ## Source locations
 
-All files below reside under `源代码/XW-Drone-main/XW-Drone/`: web_rc.ino (HTTP), web_rc_html.h (browser), cli.ino (console), mavlink.ino and wifi.ino (UDP), battery.ino (ADC), imu.ino (sensor/calibration), parameters.ino (NVS), motors.ino (outputs), log.ino (flight log), control.ino/safety.ino (mode and arming), board_config.h (pins). No new API is proposed here.
+All files below reside under `source/XW-Drone-main/XW-Drone/`: web_rc.ino (HTTP), web_rc_html.h (browser), cli.ino (console), mavlink.ino and wifi.ino (UDP), battery.ino (ADC), imu.ino (sensor/calibration), parameters.ino (NVS), motors.ino (outputs), log.ino (flight log), control.ino/safety.ino (mode and arming), board_config.h (pins). No new API is proposed here.
 
 ## Automatic Wi-Fi serial diagnostics
 

@@ -1,0 +1,7 @@
+Arduino IDE build requirements
+
+Open XW-Drone-main/XW-Drone/XW-Drone.ino using Arduino IDE 2.3.x or newer. Arduino IDE 1.8.19 is not supported.
+
+Install Espressif's ESP32 Arduino board core version 3.3.x and required libraries. This fork pins core 3.3.8, FlixPeriph 1.10.3 and MAVLink 2.0.29 in Docker.
+
+For the original ESP32 hardware, select ESP32 Dev Module or WeMOS D1 MINI ESP32. For C3/S3, select the matching board and verify the pinout. See ../BUILD.md for the reproducible Docker build and tests.
