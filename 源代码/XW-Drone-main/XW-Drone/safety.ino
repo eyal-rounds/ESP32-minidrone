@@ -43,7 +43,7 @@ void failsafe() {
 
 // RC loss failsafe
 void rcLossFailsafe() {
-	if (controlTime == 0) return; // no RC at all
+	if (controlTime == 0) { if (armed) disarmFlight(); return; }
 	if (!armed) return;
 #if WEB_RC_ENABLED
 	if (isUsingWebRC()) return; // WebRC独立负责其超时（webRCLossFailsafe）
@@ -55,8 +55,10 @@ void rcLossFailsafe() {
 
 // Smooth descend on RC lost
 void descend() {
+	if (mode != AUTO) resetControllers();
 	mode = AUTO;
-	attitudeTarget = Quaternion();
+	attitudeTarget = Quaternion::fromEuler(Vector(0, 0, attitude.getYaw()));
+	ratesExtra = Vector();
 	thrustTarget -= dt / descendTime;
 	if (thrustTarget < 0) {
 		thrustTarget = 0;
@@ -97,7 +99,9 @@ void webRCLossFailsafe() {
 
 // 倒置保护：机体Z轴与世界Z轴夹角超过120°持续1.5秒则停机
 void invertedFailsafe() {
+	static float invertedStartTime = 0;
 	if (!armed) {
+		invertedStartTime = 0;
 		isInverted = false;
 		return;
 	}
@@ -105,7 +109,6 @@ void invertedFailsafe() {
 	// 取机体Z轴在世界系的Z分量：正立时≈+1，倒置时≈-1
 	Vector worldUp = Quaternion::rotateVector(Vector(0, 0, 1), attitude);
 
-	static float invertedStartTime = 0;
 	if (worldUp.z < INVERTED_COS_THRESHOLD) {
 		isInverted = true;
 		if (invertedStartTime == 0) invertedStartTime = t;

@@ -77,7 +77,7 @@ static int  consoleCmdTail  = 0;
 static int  consoleCmdCount = 0;
 
 bool enqueueConsoleCmd(const char* cmd) {
-    if (!cmd || !*cmd) return false;
+    if (!cmd || !*cmd || strlen(cmd) >= CONSOLE_CMD_LEN || armed || maintenanceActive) return false;
     if (consoleCmdCount >= CONSOLE_CMD_QUEUE_SIZE) return false;
     strncpy(consoleCmdQueue[consoleCmdTail], cmd, CONSOLE_CMD_LEN - 1);
     consoleCmdQueue[consoleCmdTail][CONSOLE_CMD_LEN - 1] = '\0';
@@ -154,6 +154,7 @@ float processThrottle(float raw) {
 // ==================== 核心数据处理 ====================
 
 void setWebRCInput(float roll, float pitch, float yaw, float throttle, uint16_t buttons) {
+    if (maintenanceActive || !isfinite(roll) || !isfinite(pitch) || !isfinite(yaw) || !isfinite(throttle)) return;
     float pThrottle = processThrottle(throttle);
     float pYaw      = processAxis(yaw,   lastValidYaw);
     float pPitch    = processAxis(pitch, lastValidPitch);
@@ -197,7 +198,7 @@ const char* findJsonValue(const char* json, const char* key) {
 }
 
 bool handleJSONProtocol(String& body) {
-    if (body.length() == 0 || body.indexOf('{') == -1) return false;
+    if (body.length() == 0 || body.length() > 512 || body.indexOf('{') == -1) return false;
     const char* json = body.c_str();
     const char* typePos = strstr(json, "\"t\":");
     if (!typePos) return false;
@@ -225,15 +226,14 @@ bool handleJSONProtocol(String& body) {
             if (idx >= 0 && idx < 16) {
                 if (state) webRCButtons |=  (1 << idx);
                 else       webRCButtons &= ~(1 << idx);
-                webRCLastUpdate = millis();
-                webRCUpdated    = true;
+                // Buttons do not refresh joystick freshness.
             }
             break;
         }
         case 4: // 心跳
-            webRCLastUpdate = millis();
-            webRCUpdated    = true;
+            // Heartbeat is not a fresh pilot command.
             break;
+        default: return false;
     }
     return true;
 }

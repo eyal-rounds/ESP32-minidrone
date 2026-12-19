@@ -72,7 +72,43 @@ extern float motors[4];
 extern float controlRoll, controlPitch, controlThrottle, controlYaw, controlMode;
 extern float batteryVoltage;  // battery.ino
 
+extern bool imuOK, imuSampleValid, motorsOK;
+extern bool maintenanceActive;
+extern float controlTime;
+
+void resetControllers() {
+	rollRatePID.reset(); pitchRatePID.reset(); yawRatePID.reset();
+	rollPID.reset(); pitchPID.reset(); yawPID.reset();
+	ratesExtra = Vector();
+	torqueTarget = Vector();
+}
+
+void disarmFlight() {
+	armed = false;
+	thrustTarget = 0;
+	memset(motors, 0, sizeof(motors));
+	resetControllers();
+	sendMotors();
+}
+
+bool requestArm() {
+	if (armed) return true;
+	if (maintenanceActive || !imuOK || !imuSampleValid || !motorsOK ||
+		!attitude.valid() || !rates.valid() ||
+		!isfinite(controlThrottle) || controlThrottle < 0 || controlThrottle >= ARM_THROTTLE_LIMIT ||
+		controlTime <= 0 || t - controlTime > rcLossTimeout ||
+		!isfinite(batteryVoltage) ||
+		(batteryVoltage > VBAT_ABSENT_THRESHOLD && batteryVoltage < VBAT_WARN_THRESHOLD)) return false;
+	resetControllers();
+	armed = true;
+	return true;
+}
+
 void control() {
+	if (!imuOK || !imuSampleValid || !motorsOK || !attitude.valid() || !rates.valid() || maintenanceActive) {
+		disarmFlight();
+		return;
+	}
 	interpretControls();
 #if WEB_RC_ENABLED
 	interpretWebRC();
@@ -107,8 +143,7 @@ void interpretControls() {
 				armWarnNotified = true;
 			}
 		} else {
-			armed = true;
-			armWarnNotified = false; // 换新电池后重置
+			if (requestArm()) armWarnNotified = false; // 换新电池后重置
 		}
 	}
 	if (controlThrottle < 0.05 && controlYaw < -0.95) armed = false; // disarm gesture
@@ -174,13 +209,12 @@ void controlRates() {
 }
 
 void controlTorque() {
-	if (!torqueTarget.valid()) return; // skip torque control
-
 	if (!armed) {
 		memset(motors, 0, sizeof(motors)); // stop motors if disarmed
 		return;
 	}
 
+	if (!torqueTarget.valid() || !isfinite(thrustTarget)) { disarmFlight(); return; }
 	if (thrustTarget < motThrMin) {
 		for (int i = 0; i < 4; i++) motors[i] = motThrMin; // idle thrust
 		return;
@@ -228,7 +262,7 @@ void interpretWebRC() {
 	// 按鈕。0：解锁（上升沿）
 	if (risingEdge & 0x0001) {
 		if (controlThrottle < ARM_THROTTLE_LIMIT) {
-			armed = true;
+			if (!requestArm()) setWebRCWarn("Arming safety check failed");
 		} else {
 			setWebRCWarn("Throttle too high to arm");
 		}

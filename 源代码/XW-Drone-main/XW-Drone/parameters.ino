@@ -22,6 +22,7 @@ extern LowPassFilter<Vector> gyroBiasFilter;
 extern int rcRxPin;
 
 Preferences storage;
+bool storageOK = false;
 
 struct Parameter {
 	const char *name; // max length is 15 (Preferences key limit)
@@ -126,13 +127,17 @@ Parameter parameters[] = {
 
 void setupParameters() {
 	print("Setup parameters\n");
-	storage.begin("flix", false);
+	storageOK = storage.begin("flix", false);
+	if (!storageOK) { print("NVS unavailable; using defaults\n"); return; }
 	// Read parameters from storage
 	for (auto &parameter : parameters) {
 		if (!storage.isKey(parameter.name)) {
 			storage.putFloat(parameter.name, parameter.getValue()); // store default value
 		}
-		parameter.setValue(storage.getFloat(parameter.name, 0));
+		float stored = storage.getFloat(parameter.name, parameter.getValue());
+		if (parameter.integer && (!isfinite(stored) || stored < -2147483648.0f || stored >= 2147483648.0f)) stored = parameter.getValue();
+		if (!parameter.integer && !isfinite(stored) && strncmp(parameter.name, "RC_", 3) != 0) stored = parameter.getValue();
+		parameter.setValue(stored);
 		parameter.cache = parameter.getValue();
 	}
 }
@@ -161,9 +166,12 @@ float getParameter(const char *name) {
 }
 
 bool setParameter(const char *name, const float value) {
+	if (armed || !isfinite(value)) return false;
 	for (auto &parameter : parameters) {
 		if (strcasecmp(parameter.name, name) == 0) {
-			if (parameter.integer && !isfinite(value)) return false; // can't set integer to NaN or Inf
+			if (parameter.integer && (value < -2147483648.0f || value >= 2147483648.0f || truncf(value) != value)) return false;
+			if (!strncmp(parameter.name, "IMU_ACC_SCALE", 13) && value <= 0) return false;
+			if ((!strcmp(parameter.name, "SF_DESCEND_TIME") || !strcmp(parameter.name, "SF_RC_LOSS_TIME")) && value <= 0) return false;
 			parameter.setValue(value);
 			if (parameter.callback) parameter.callback();
 			return true;
@@ -175,13 +183,12 @@ bool setParameter(const char *name, const float value) {
 void syncParameters() {
 	static Rate rate(1);
 	if (!rate) return; // sync once per second
-	if (motorsActive()) return; // don't use flash while flying, it may cause a delay
+	if (!storageOK || armed || motorsActive()) return; // don't use flash while flying, it may cause a delay
 
 	for (auto &parameter : parameters) {
 		if (parameter.getValue() == parameter.cache) continue;
 		if (isnan(parameter.getValue()) && isnan(parameter.cache)) continue; // handle NAN != NAN
-		storage.putFloat(parameter.name, parameter.getValue());
-		parameter.cache = parameter.getValue();
+		if (storage.putFloat(parameter.name, parameter.getValue()) == sizeof(float)) parameter.cache = parameter.getValue();
 	}
 }
 

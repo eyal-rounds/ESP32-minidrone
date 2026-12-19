@@ -51,7 +51,7 @@ void loop() {
 	readWebRC();  // 读取Web遥控器输入
 	processConsoleCommandQueue(); // 将网页命令放到主循环执行，避免阻塞HTTP回调
 #endif
-	estimate();
+	if (imuSampleValid) estimate();
 	updateBatteryVoltage();
 	control();
 	sendMotors();

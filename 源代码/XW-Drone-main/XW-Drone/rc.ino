@@ -25,6 +25,7 @@ bool readRC() {
 	if (rcRxPin < 0) return false; // RC 未启用
 	if (rc.read()) {
 		SBUSData data = rc.data();
+		if (data.failsafe || data.lost_frame) return false;
 		for (int i = 0; i < 16; i++) channels[i] = data.ch[i]; // copy channels data
 		normalizeRC();
 		controlTime = t;
@@ -36,14 +37,14 @@ bool readRC() {
 void normalizeRC() {
 	float controls[16];
 	for (int i = 0; i < 16; i++) {
-		controls[i] = mapf(channels[i], channelZero[i], channelMax[i], 0, 1);
+		controls[i] = channelZero[i] == channelMax[i] ? NAN : mapf(channels[i], channelZero[i], channelMax[i], 0, 1);
 	}
 	// Update control values
-	controlRoll = rollChannel >= 0 ? controls[(int)rollChannel] : NAN;
-	controlPitch = pitchChannel >= 0 ? controls[(int)pitchChannel] : NAN;
-	controlYaw = yawChannel >= 0 ? controls[(int)yawChannel] : NAN;
-	controlThrottle = throttleChannel >= 0 ? controls[(int)throttleChannel] : NAN;
-	controlMode = modeChannel >= 0 ? controls[(int)modeChannel] : NAN;
+	controlRoll = rollChannel >= 0 && rollChannel < 16 ? controls[(int)rollChannel] : NAN;
+	controlPitch = pitchChannel >= 0 && pitchChannel < 16 ? controls[(int)pitchChannel] : NAN;
+	controlYaw = yawChannel >= 0 && yawChannel < 16 ? controls[(int)yawChannel] : NAN;
+	controlThrottle = throttleChannel >= 0 && throttleChannel < 16 ? controls[(int)throttleChannel] : NAN;
+	controlMode = modeChannel >= 0 && modeChannel < 16 ? controls[(int)modeChannel] : NAN;
 }
 
 void calibrateRC() {
@@ -127,9 +128,9 @@ void calibrateRCChannel(float *channel, uint16_t in[16], uint16_t out[16], const
 
 void printRCCalibration() {
 	print("Control   Ch     Zero   Max\n");
-	print("Roll      %-7g%-7g%-7g\n", rollChannel, rollChannel >= 0 ? channelZero[(int)rollChannel] : NAN, rollChannel >= 0 ? channelMax[(int)rollChannel] : NAN);
-	print("Pitch     %-7g%-7g%-7g\n", pitchChannel, pitchChannel >= 0 ? channelZero[(int)pitchChannel] : NAN, pitchChannel >= 0 ? channelMax[(int)pitchChannel] : NAN);
-	print("Yaw       %-7g%-7g%-7g\n", yawChannel, yawChannel >= 0 ? channelZero[(int)yawChannel] : NAN, yawChannel >= 0 ? channelMax[(int)yawChannel] : NAN);
-	print("Throttle  %-7g%-7g%-7g\n", throttleChannel, throttleChannel >= 0 ? channelZero[(int)throttleChannel] : NAN, throttleChannel >= 0 ? channelMax[(int)throttleChannel] : NAN);
-	print("Mode      %-7g%-7g%-7g\n", modeChannel, modeChannel >= 0 ? channelZero[(int)modeChannel] : NAN, modeChannel >= 0 ? channelMax[(int)modeChannel] : NAN);
+	print("Roll      %-7g%-7g%-7g\n", rollChannel, rollChannel >= 0 && rollChannel < 16 ? channelZero[(int)rollChannel] : NAN, rollChannel >= 0 && rollChannel < 16 ? channelMax[(int)rollChannel] : NAN);
+	print("Pitch     %-7g%-7g%-7g\n", pitchChannel, pitchChannel >= 0 && pitchChannel < 16 ? channelZero[(int)pitchChannel] : NAN, pitchChannel >= 0 && pitchChannel < 16 ? channelMax[(int)pitchChannel] : NAN);
+	print("Yaw       %-7g%-7g%-7g\n", yawChannel, yawChannel >= 0 && yawChannel < 16 ? channelZero[(int)yawChannel] : NAN, yawChannel >= 0 && yawChannel < 16 ? channelMax[(int)yawChannel] : NAN);
+	print("Throttle  %-7g%-7g%-7g\n", throttleChannel, throttleChannel >= 0 && throttleChannel < 16 ? channelZero[(int)throttleChannel] : NAN, throttleChannel >= 0 && throttleChannel < 16 ? channelMax[(int)throttleChannel] : NAN);
+	print("Mode      %-7g%-7g%-7g\n", modeChannel, modeChannel >= 0 && modeChannel < 16 ? channelZero[(int)modeChannel] : NAN, modeChannel >= 0 && modeChannel < 16 ? channelMax[(int)modeChannel] : NAN);
 }

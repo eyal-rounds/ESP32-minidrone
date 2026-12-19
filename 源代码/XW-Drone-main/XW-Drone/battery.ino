@@ -18,7 +18,7 @@ extern float t;
 float batteryVoltage = 0.0f;  // 全局最新电压，由 updateBatteryVoltage() 定期刷新
 
 void updateBatteryVoltage() {
-	static float lastCheck = 0;
+	static float lastCheck = -1;
 	if (t - lastCheck < 0.5f) return;  // 每 0.5 秒采样一次
 	lastCheck = t;
 	batteryVoltage = readBatteryVoltage();
