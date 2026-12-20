@@ -63,6 +63,7 @@ void loop() {
 	handleInput();
 #if WIFI_ENABLED
 	processMavlink();
+	processWiFiDiagnostics();
 #endif
 	logData();
 	syncParameters();

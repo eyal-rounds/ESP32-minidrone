@@ -72,6 +72,7 @@ void pause(float duration) {
 		handleInput();
 #if WIFI_ENABLED
 		processMavlink();
+		processWiFiDiagnostics();
 #endif
 #if WEB_RC_ENABLED
 		readWebRC(); // 保持 HTTP 服务器在长时间命令（ca/cr）期间持续响应

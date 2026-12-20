@@ -89,4 +89,4 @@ Parameters are saved periodically (nominally once per second) while disarmed and
 
 No artificial horizon, live accelerometer graph, individual motor feedback, regulator diagnostics, battery percentage or calibration wizard exists in the graphical UI. The text console and MAVLink provide the available diagnostics. The browser's connection indicator and command toasts are not proof of physical execution. Firmware safety and simulation changes are not a substitute for hardware validation.
 
-Source files (under `源代码/XW-Drone-main/XW-Drone/`): web_rc_html.h, web_rc.ino, cli.ino, control.ino, safety.ino, imu.ino, rc.ino, motors.ino, parameters.ino, battery.ino, wifi.ino.
+Source files (under `source/XW-Drone-main/XW-Drone/`): web_rc_html.h, web_rc.ino, cli.ino, control.ino, safety.ino, imu.ino, rc.ino, motors.ino, parameters.ino, battery.ino, wifi.ino.
